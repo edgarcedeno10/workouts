@@ -870,7 +870,7 @@ function muscleVolume(days){
   for (const w of S.workouts.values()) {
     if (!w.start || w.start < since) continue;
     for (const e of w.ex || []) {
-      const x = ex(e.exId);
+      const x = ex(e.exId); if (!isLift(x)) continue;
       const n = (e.sets || []).filter(s => s.t !== 'w' && ((s.r || 0) > 0 || (s.s || 0) > 0)).length;
       if (!n) continue;
       for (const m of x.p || []) out.set(m, (out.get(m) || 0) + n);
@@ -915,14 +915,22 @@ const shead = (title, right='') => `<div class="shead"><button class="iconbtn" d
 
 /* ---------- Train ---------- */
 function activeSplit(){ return S.splits.get(S.settings.activeSplit) || [...S.splits.values()].sort((a, b) => (a.created || 0) - (b.created || 0))[0] || null; }
+// Next day in the rotation. Days marked "any day" (like daily mobility) never count as up next
+// and logging them doesn't move the rotation along.
 function nextDayIdx(sp){
   if (!sp || !sp.days || !sp.days.length) return -1;
+  const reg = sp.days.map((d, i) => d.anytime ? -1 : i).filter(i => i >= 0);
+  if (!reg.length) return 0;
+  const regIds = new Set(reg.map(i => sp.days[i].id));
   let last = null;
-  for (const w of S.workouts.values()) if (w.splitId === sp.id && (!last || w.start > last.start)) last = w;
-  if (!last) return 0;
+  for (const w of S.workouts.values()) if (w.splitId === sp.id && regIds.has(w.dayId) && (!last || w.start > last.start)) last = w;
+  if (!last) return reg[0];
   const i = sp.days.findIndex(d => d.id === last.dayId);
-  return i < 0 ? 0 : (i + 1) % sp.days.length;
+  for (let k = 1; k <= sp.days.length; k++) { const j = (i + k) % sp.days.length; if (!sp.days[j].anytime) return j; }
+  return reg[0];
 }
+// Stretches and cardio are logged but don't count as lifting volume, records or lifts.
+const isLift = x => x.c !== 'stretching' && x.c !== 'cardio';
 const itemLine = it => `${it.sets || 0} × ${esc(it.reps || '—')}`;
 function vTrain(){
   if (S.active) return workoutEditor(S.active, 'live');
@@ -941,7 +949,7 @@ function vTrain(){
       h += `<div class="section-title">Other days</div><div class="card">${sp.days.map((dd, i) => {
         if (i === ni) return '';
         const tt = targets((dd.items || []).map(it => it.exId)), ld = lastDone(sp, dd);
-        return `<div class="dayrow"><div class="mapbox xs">${bodyMap(targetFill(tt), {label:'Target muscles for ' + (dd.name || 'this day')})}</div><div style="flex:1;min-width:0"><b>${esc(dd.name || 'Day ' + (i + 1))}</b><span class="muted small">${plural((dd.items || []).length, 'exercise')}${ld ? ' · last ' + fmtShortY(ld.start) : ''}</span></div><button class="btn small" data-act="startday" data-sp="${esc(sp.id)}" data-di="${i}">Start</button></div>`;
+        return `<div class="dayrow"><div class="mapbox xs">${bodyMap(targetFill(tt), {label:'Target muscles for ' + (dd.name || 'this day')})}</div><div style="flex:1;min-width:0"><b>${esc(dd.name || 'Day ' + (i + 1))}</b><span class="muted small">${dd.anytime ? 'Any day · ' : ''}${plural((dd.items || []).length, 'exercise')}${ld ? ' · last ' + fmtShortY(ld.start) : ''}</span></div><button class="btn small" data-act="startday" data-sp="${esc(sp.id)}" data-di="${i}">Start</button></div>`;
       }).join('')}</div>`;
     }
   } else {
@@ -1430,7 +1438,7 @@ const REC = {weight:'Weight record', e1rm:'e1RM record', both:'Weight and e1RM r
 function records(since){
   const out = [];
   for (const [id, ss] of hist().byEx) {
-    const x = ex(id), list = ss.filter(s => s.date >= since); if (!list.length) continue;
+    const x = ex(id), list = ss.filter(s => s.date >= since); if (!list.length || !isLift(x)) continue;
     if (x.t === 'wr') {
       let wB = null, eB = null;
       for (const s of list) for (const t of s.sets) {
@@ -1468,7 +1476,7 @@ function sRecords(){
 function topLifts(since){
   const out = [];
   for (const [id, ss] of hist().byEx) {
-    const list = ss.filter(s => s.date >= since); if (!list.length) continue;
+    const list = ss.filter(s => s.date >= since); if (!list.length || !isLift(ex(id))) continue;
     const x = ex(id), val = s => x.t === 'time' ? s.time : x.t === 'br' ? s.reps : s.top;
     const best = list.reduce((a, s) => Math.max(a, val(s)), 0);
     out.push({id, x, n:list.length, best, gain:best - val(list[0]), since:list[0].date, last:list[list.length - 1].date});
@@ -1495,7 +1503,7 @@ function trainingSplit(since){
     if (!w.start || w.start < since) continue;
     for (const e of w.ex || []) {
       const x = ex(e.exId), n = (e.sets || []).filter(s => s.t !== 'w' && ((s.r || 0) > 0 || (s.s || 0) > 0)).length;
-      if (!n) continue;
+      if (!n || !isLift(x)) continue;
       for (const m of x.p || []) { out.set(m, (out.get(m) || 0) + n); total += n; }
       for (const m of x.s || []) { out.set(m, (out.get(m) || 0) + n * 0.5); total += n * 0.5; }
     }
@@ -1568,7 +1576,8 @@ function sSplit(){
   h += `<div class="field" style="margin-bottom:14px"><label for="sp-name">Split name</label><textarea class="input" id="sp-name" rows="1" data-in="spname" placeholder="e.g. Upper / Lower, 4 days">${esc(d.name)}</textarea></div>`;
   d.days.forEach((day, di) => {
     h += `<div class="day"><div class="day-head"><input class="input" id="dn-${di}" data-in="dayname" data-di="${di}" value="${esc(day.name)}" placeholder="Day name" aria-label="Day ${di + 1} name">
-      <button class="iconbtn" data-act="daymove" data-di="${di}" data-dir="-1" aria-label="Move day up" ${di ? '' : 'disabled'}>${I.up}</button><button class="iconbtn" data-act="daymove" data-di="${di}" data-dir="1" aria-label="Move day down" ${di < d.days.length - 1 ? '' : 'disabled'}>${I.down}</button><button class="iconbtn" data-act="daydel" data-di="${di}" aria-label="Delete day">${I.x}</button></div>`;
+      <button class="iconbtn" data-act="daymove" data-di="${di}" data-dir="-1" aria-label="Move day up" ${di ? '' : 'disabled'}>${I.up}</button><button class="iconbtn" data-act="daymove" data-di="${di}" data-dir="1" aria-label="Move day down" ${di < d.days.length - 1 ? '' : 'disabled'}>${I.down}</button><button class="iconbtn" data-act="daydel" data-di="${di}" aria-label="Delete day">${I.x}</button></div>
+      <label class="toggle small" for="da-${di}" style="padding:0 0 6px"><span class="ink2">Any day (stays out of the rotation, like daily mobility)</span><input type="checkbox" id="da-${di}" data-ch="dayany" data-di="${di}" ${day.anytime ? 'checked' : ''}></label>`;
     day.items.forEach((it, ii) => {
       const x = ex(it.exId);
       h += `<div class="item"><div class="item-top">${media(x, 'thumb')}<b>${esc(x.n)}</b>
@@ -1803,6 +1812,7 @@ const ACT = {
     if (!d.p.length) return toast('Pick at least one primary muscle.');
     const id = d.id || 'c-' + uid();
     const doc = {id, n:d.n, p:d.p, s:d.s, e:d.e, t:d.t, imgA:d.imgA || null, imgT:d.imgT || null, imgD:d.imgD || null, hidden:!!d.hidden};
+    const prevC = (S.exdocs.get(id) || {}).c; if (prevC) doc.c = prevC;
     if (d.custom) { doc.custom = true; doc.notes = d.notes || ''; doc.created = (S.exdocs.get(id) || {}).created || Date.now(); }
     S.exdocs.set(id, doc); Store.write(P.x(id), doc); S.wv++;
     S.draft = null; S.stack.pop();
@@ -1956,6 +1966,7 @@ const CH = {
   exeq: (d, el) => { S.xf.eq = el.value; const l = $('#ex-list'); if (l) l.innerHTML = exListHTML(); },
   xee: (d, el) => { S.draft.e = el.value; },
   xet: (d, el) => { S.draft.t = el.value; },
+  dayany: (d, el) => { S.draft.days[+d.di].anytime = el.checked; },
   itrest: (d, el) => { S.draft.days[+d.di].items[+d.ii].rest = +el.value; },
   strest: (d, el) => { S.settings.rest = +el.value; saveSettings(); },
   stauto: (d, el) => { S.settings.autoRest = el.checked; saveSettings(); },
