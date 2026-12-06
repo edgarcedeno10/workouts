@@ -124,6 +124,13 @@ h1,h2,h3{text-wrap:balance;margin:0}
 .wk-meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--ink2);font-size:15px}
 .wk-meta b{color:var(--ink);font-weight:700}
 .wk-bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#view.live{padding-top:0}
+.wk-sticky{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;margin:0 -16px 10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.wk-title{flex:1;min-width:0}
+.wk-sticky .wk-name{font-size:26px;padding:0}
+.wk-time{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-time b{color:var(--ink2);font-weight:600}
+.wk-sticky .btn.primary{min-height:44px;padding:8px 24px;font-size:17px;flex:none}
 .exc{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 10px 10px;margin-bottom:12px}
 .exc-head{display:flex;gap:10px;align-items:center;padding:0 2px}
 .thumb{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--raise);flex:none}
@@ -883,6 +890,7 @@ function render(){
   renderTabs();
   const v = $('#view'), st = v.scrollTop;
   v.innerHTML = S.loaded ? VIEWS[S.tab]() : '<div class="loading">Loading your log…</div>';
+  v.classList.toggle('live', S.loaded && S.tab === 'train' && !!S.active);
   v.scrollTop = lastTab === S.tab ? st : 0; lastTab = S.tab;
   renderScreen(); renderSheet(); renderTimer(); renderNote(); renderFab();
 }
@@ -978,20 +986,30 @@ function placeholders(w, e, k){ return phList(w, e)[k] || {pv:null, w:null, r:nu
 function workoutEditor(w, mode){
   const live = mode === 'live', st = workoutStats(w);
   const sp = w.splitId && S.splits.get(w.splitId);
-  let h = `<div class="wk-top">
-    <div class="wk-bar"><span class="label">${live ? 'In progress' : 'Editing'}</span>${live ? `<button class="btn primary small" data-act="finish">Finish</button>` : ''}</div>
+  let h;
+  if (live) {
+    // Pinned bar: name, timer and Finish stay on screen however far down the workout you scroll.
+    h = `<div class="wk-sticky"><div class="wk-title"><input class="wk-name" id="wk-name-${mode}" data-in="wname" data-mode="${mode}" value="${esc(w.name)}" aria-label="Workout name" autocomplete="off">
+        <div class="wk-time"><b id="elapsed">${fmtDur(Date.now() - w.start, true)}</b>${sp ? ` · ${esc(sp.name)}` : ''}</div></div>
+      <button class="btn primary" data-act="finish">Finish</button></div>
+    <div class="wk-meta" style="margin-bottom:14px"><span><b id="wk-sets-live">${liveSets(w)}</b> sets</span><span><b id="wk-vol-live">${fmtInt(st.vol)}</b> ${esc(w.unit)} volume</span><span><b>${w.ex.length}</b> ${w.ex.length === 1 ? 'exercise' : 'exercises'}</span></div>`;
+  } else {
+    h = `<div class="wk-top">
+    <div class="wk-bar"><span class="label">Editing</span></div>
     <input class="wk-name" id="wk-name-${mode}" data-in="wname" data-mode="${mode}" value="${esc(w.name)}" aria-label="Workout name" autocomplete="off">
-    <div class="wk-meta">${live ? `<span><b id="elapsed">${fmtDur(Date.now() - w.start, true)}</b> elapsed</span>` : `<span>${fmtDate(w.start)}</span>`}<span><b>${fmtInt(st.vol)}</b> ${esc(w.unit)} volume</span><span><b>${st.sets}</b> ${live ? 'sets done' : 'sets'}</span>${sp ? `<span class="muted" style="overflow-wrap:anywhere">${esc(sp.name)}</span>` : ''}</div>
+    <div class="wk-meta"><span>${fmtDate(w.start)}</span><span><b id="wk-vol-edit">${fmtInt(st.vol)}</b> ${esc(w.unit)} volume</span><span><b id="wk-sets-edit">${st.sets}</b> sets</span>${sp ? `<span class="muted" style="overflow-wrap:anywhere">${esc(sp.name)}</span>` : ''}</div>
   </div>`;
+  }
   if (!live) {
     h += `<div class="grid2" style="margin-bottom:14px"><div class="field"><label for="wk-start">Started</label><input class="input" type="datetime-local" id="wk-start" data-in="wstart" value="${toLocalInput(w.start)}"></div>
       <div class="field"><label for="wk-dur">Duration (min)</label><input class="input" id="wk-dur" inputmode="numeric" data-in="wdur" value="${Math.round(((w.end || w.start) - w.start) / 60000)}"></div></div>`;
   }
   w.ex.forEach((e, i) => { h += exCard(w, e, i, mode); });
   h += `<button class="btn add-ex" data-act="addex" data-mode="${mode}">${I.plus} Add exercises</button>`;
-  if (live) h += `<button class="btn ghost danger block" data-act="discard">Discard workout</button>`;
+  if (live) h += `<button class="btn primary block" style="margin-top:4px" data-act="finish">Finish workout</button><button class="btn ghost danger block" style="margin-top:8px" data-act="discard">Discard workout</button>`;
   return h;
 }
+function liveSets(w){ let a = 0, d = 0; for (const e of w.ex) for (const s of e.sets) { a++; if (s.done) d++; } return `${d}/${a}`; }
 function exCard(w, e, i, mode){
   const live = mode === 'live', x = ex(e.exId), phs = phList(w, e);
   const histBest = bestBefore(e.exId, w.id);
@@ -1047,9 +1065,9 @@ function startWorkout(o){
 function touch(mode){ if (mode === 'live') saveActive(); }
 function refreshMeta(mode){
   const w = curW(mode); if (!w) return;
-  const el = document.querySelector(mode === 'live' ? '#view .wk-meta' : '#screen .wk-meta'); if (!el) return;
-  const st = workoutStats(w), b = el.querySelectorAll('b');
-  if (b.length >= 3) { b[1].textContent = fmtInt(st.vol); b[2].textContent = st.sets; }
+  const st = workoutStats(w), v = document.getElementById('wk-vol-' + mode), n = document.getElementById('wk-sets-' + mode);
+  if (v) v.textContent = fmtInt(st.vol);
+  if (n) n.textContent = mode === 'live' ? liveSets(w) : st.sets;
 }
 function addWarmups(mode, e){
   const w = curW(mode), x = ex(e.exId), u = w.unit;
