@@ -56,14 +56,17 @@ img,video{max-width:100%;display:block}
 h1,h2,h3{text-wrap:balance;margin:0}
 .num,input.sin,.tab{font-variant-numeric:tabular-nums}
 
-#app{position:fixed;inset:0;display:flex;flex-direction:column}
+/* #app is the one full-screen layer; every floating piece (screens, sheets, timer, toast, button) sits inside it.
+   On home-screen iPhones its height is set from the physical screen (see fitScreen) to avoid an iOS strip at the bottom. */
+#app{position:fixed;top:0;left:0;right:0;height:var(--apph,100%);display:flex;flex-direction:column;overflow:hidden}
+#view.nofab{padding-bottom:28px}
 #view{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 14px) 16px 130px}
 #tabs{display:grid;grid-template-columns:repeat(5,1fr);height:var(--tabh);padding-bottom:env(safe-area-inset-bottom);background:var(--surface);border-top:1px solid var(--line);position:relative;z-index:25}
 .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 11px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .tab svg{width:24px;height:24px}
 .tab[aria-current="page"]{color:var(--accent)}
 .tab .dot{position:absolute;margin:-18px 0 0 22px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
-#screen{position:fixed;left:0;right:0;top:0;bottom:var(--tabh);background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:20;padding:0 16px 130px}
+#screen{position:absolute;left:0;right:0;top:0;bottom:var(--tabh);background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:20;padding:0 16px 130px}
 #screen[hidden],#sheet[hidden],#timer[hidden]{display:none}
 
 .vhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -99,9 +102,9 @@ h1,h2,h3{text-wrap:balance;margin:0}
 .pill.good{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
 .pill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .pill svg{width:12px;height:12px}
-#note{margin:0 16px 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--warn) 16%,var(--surface));color:var(--ink);font-size:14px;position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 6px);z-index:45}
+#note{margin:0 16px 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--warn) 16%,var(--surface));color:var(--ink);font-size:14px;position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 6px);z-index:45}
 #note[hidden]{display:none}
-#toast{position:fixed;left:50%;bottom:calc(var(--tabh) + 84px);transform:translateX(-50%);text-align:center;z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:15px;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#toast{position:absolute;left:50%;bottom:calc(var(--tabh) + 84px);transform:translateX(-50%);text-align:center;z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:15px;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #toast[hidden]{display:none}
 
 /* Train */
@@ -172,7 +175,7 @@ textarea.input{resize:vertical;min-height:46px;line-height:1.3}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
 /* Timer */
-#timer{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + 10px);z-index:30;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:6px;box-shadow:0 8px 28px rgba(0,0,0,.28);overflow:hidden}
+#timer{position:absolute;left:12px;right:12px;bottom:calc(var(--tabh) + 10px);z-index:30;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:6px;box-shadow:0 8px 28px rgba(0,0,0,.28);overflow:hidden}
 #timer .tprog{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);width:var(--p,0%);transition:width .25s linear}
 #timer .tlabel{font:600 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 #timer .ttime{font:700 30px/1 var(--display);font-variant-numeric:tabular-nums;min-width:74px}
@@ -181,7 +184,7 @@ textarea.input{resize:vertical;min-height:46px;line-height:1.3}
 #timer.done .tb{color:#fff}
 
 /* Sheets */
-#sheet{position:fixed;inset:0;z-index:50}
+#sheet{position:absolute;inset:0;z-index:50}
 .sheet-bg{position:absolute;inset:0;background:rgba(5,7,10,.5)}
 .sheet-panel{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:var(--surface);border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
 .sheet-panel.full{top:calc(env(safe-area-inset-top) + 10px);max-height:none}
@@ -307,7 +310,7 @@ ol.instr{padding-left:20px;margin:0;display:flex;flex-direction:column;gap:8px;m
 .btn svg.arr,.fab svg{width:20px;height:20px}
 
 /* Floating record button */
-.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 14px);z-index:24;display:inline-flex;align-items:center;gap:10px;padding:16px 28px;border-radius:999px;background:var(--grad);color:var(--accent-ink);font:700 18px/1 var(--body);box-shadow:0 10px 30px rgba(63,90,255,.35);white-space:nowrap}
+.fab{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 14px);z-index:24;display:inline-flex;align-items:center;gap:10px;padding:16px 28px;border-radius:999px;background:var(--grad);color:var(--accent-ink);font:700 18px/1 var(--body);box-shadow:0 10px 30px rgba(63,90,255,.35);white-space:nowrap}
 .fab:active{transform:translateX(-50%) translateY(1px)}
 .fab[hidden]{display:none}
 .fab .el{font-variant-numeric:tabular-nums;opacity:.7;font-weight:600}
@@ -347,13 +350,14 @@ body.timing .fab{bottom:calc(var(--tabh) + 86px)}
 <div id="app">
   <main id="view" aria-live="polite"></main>
   <nav id="tabs" aria-label="Sections"></nav>
+  <div id="screen" hidden></div>
+  <div id="timer" hidden></div>
+  <button id="fab" class="fab" data-act="record" hidden></button>
+  <div id="sheet" hidden></div>
+  <div id="note" hidden></div>
+  <div id="toast" hidden role="status"></div>
 </div>
-<div id="screen" hidden></div>
-<div id="timer" hidden></div>
-<button id="fab" class="fab" data-act="record" hidden></button>
-<div id="sheet" hidden></div>
-<div id="note" hidden></div>
-<div id="toast" hidden role="status"></div>
+<div id="sa-probe" aria-hidden="true" style="position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none"></div>
 <script>
 'use strict';
 /* ---------- constants ---------- */
@@ -891,6 +895,7 @@ function render(){
   const v = $('#view'), st = v.scrollTop;
   v.innerHTML = S.loaded ? VIEWS[S.tab]() : '<div class="loading">Loading your log…</div>';
   v.classList.toggle('live', S.loaded && S.tab === 'train' && !!S.active);
+  v.classList.toggle('nofab', S.tab === 'train' && !S.active);
   v.scrollTop = lastTab === S.tab ? st : 0; lastTab = S.tab;
   renderScreen(); renderSheet(); renderTimer(); renderNote(); renderFab();
 }
@@ -2009,6 +2014,26 @@ document.addEventListener('focusin', ev => { if (ev.target.classList && ev.targe
 
 const VIEWS = {train:vTrain, history:vHistory, exercises:vExercises, progress:vProgress, splits:vSplits};
 const SCREENS = {workout:sWorkout, wedit:sWedit, exercise:sExercise, exedit:sExedit, split:sSplit, settings:sSettings, records:sRecords, lifts:sLifts};
+
+/* ---------- screen fit ---------- */
+// Home-screen iPhone apps draw from the very top of the screen (under the status bar), but some iOS versions
+// size full-screen layers shorter than the screen, leaving an empty strip under the tab bar. When the app is
+// running from the Home Screen and drawing under the status bar, size it to the physical screen instead.
+function fitScreen(){
+  let h = '';
+  try {
+    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    const probe = document.getElementById('sa-probe'), top = probe ? probe.getBoundingClientRect().height : 0;
+    if (standalone && top > 0) {
+      const sh = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      if (sh >= innerHeight && sh - innerHeight < 200) h = sh + 'px';
+    }
+  } catch (e) {}
+  if (h) document.documentElement.style.setProperty('--apph', h); else document.documentElement.style.removeProperty('--apph');
+}
+fitScreen();
+addEventListener('resize', fitScreen);
+addEventListener('orientationchange', () => setTimeout(fitScreen, 250));
 
 /* ---------- boot ---------- */
 render();
