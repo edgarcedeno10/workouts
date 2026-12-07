@@ -106,6 +106,7 @@ h1,h2,h3{text-wrap:balance;margin:0}
 #note[hidden]{display:none}
 #toast{position:absolute;left:50%;bottom:calc(var(--tabh) + 84px);transform:translateX(-50%);text-align:center;z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:15px;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #toast[hidden]{display:none}
+#toast .tundo{margin-left:10px;padding:4px 10px;border-radius:8px;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);font-weight:800}
 
 /* Train */
 .next{}
@@ -158,7 +159,7 @@ h1,h2,h3{text-wrap:balance;margin:0}
 @keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .chk{width:44px;height:40px;border-radius:8px;display:grid;place-items:center;background:var(--raise);color:var(--muted)}
 .chk svg{width:22px;height:22px}
-.srow.done{background:color-mix(in srgb,var(--good) 13%,transparent)}
+.srow.done{background:color-mix(in srgb,var(--good) 13%,var(--surface))}
 .srow.done .chk{background:var(--good);color:#fff}
 .srow.done .sin{background:transparent}
 .del{width:38px;height:38px;display:grid;place-items:center;color:var(--muted);border-radius:8px}
@@ -166,6 +167,16 @@ h1,h2,h3{text-wrap:balance;margin:0}
 .prflag{display:inline-flex;margin-left:4px;vertical-align:middle}
 .exc-actions{display:flex;gap:8px;margin-top:8px}
 .exc-actions .btn{flex:1;min-height:40px;font-size:15px;background:var(--raise);border-color:transparent}
+.exc-actions .btn{white-space:nowrap;padding:10px 8px;gap:6px}
+.exc-actions .btn.rm{flex:0 0 48px;color:var(--danger)}
+.exc-actions .btn.rm svg{width:20px;height:20px}
+.exc-last{display:block;width:100%;text-align:left;font-size:14px;color:var(--ink2);margin:0 2px 8px;overflow-wrap:anywhere}
+.swipe{position:relative;overflow:hidden;border-radius:10px;touch-action:pan-y}
+.swipe-del{position:absolute;top:0;right:0;bottom:0;width:88px;background:var(--danger);color:#fff;font-weight:700;border-radius:10px}
+.swipe>.srow{position:relative;background:var(--surface);transition:transform .2s ease}
+.swipe.dragging>.srow{transition:none}
+.swipe.open>.srow{transform:translateX(-88px)}
+.swipe:not(.open):not(.dragging)>.swipe-del{visibility:hidden}
 .add-ex{width:100%;margin:4px 0 10px;border-style:dashed;background:transparent;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .field{display:flex;flex-direction:column;gap:6px}
 .field label,.field .label{font:600 13px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -400,6 +411,7 @@ const STARTER = {id:'starter-ppl', name:'Push / Pull / Legs', starter:true, days
     {exId:'Standing_Calf_Raises', sets:3, reps:'12-15', warm:0, rest:60}]}]};
 
 const I = {
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
   arrow:'<svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   scale:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0M12 9.5l1.2-1.6"/></svg>',
@@ -912,7 +924,11 @@ function renderScreen(){
 function renderNote(){ const n = $('#note'); n.hidden = !S.note; n.textContent = S.note; }
 function setNote(t){ S.note = t; renderNote(); }
 let toastT = null;
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800); }
+function toast(msg, undo){
+  const t = $('#toast'); S.undo = undo || null;
+  t.innerHTML = esc(msg) + (undo ? ' <button class="tundo" data-act="undo">Undo</button>' : '');
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; S.undo = null; }, undo ? 5000 : 2800);
+}
 function push(scr){ S.stack.push(scr); render(); }
 function pop(){ S.stack.pop(); render(); }
 const vhead = (title, extra='') => `<div class="vhead"><h1>${esc(title)}</h1><div class="row">${extra}<button class="iconbtn" data-act="settings" aria-label="Settings">${I.gear}</button></div></div>`;
@@ -1043,22 +1059,27 @@ function exCard(w, e, i, mode){
     const last = live
       ? `<button class="chk" data-act="check" data-mode="${mode}" data-iid="${e.iid}" data-k="${k}" aria-label="${done ? 'Uncheck' : 'Check off'} set ${label}" aria-pressed="${done}">${I.check}</button>`
       : `<button class="del" data-act="delset" data-mode="${mode}" data-iid="${e.iid}" data-k="${k}" aria-label="Delete set ${label}">${I.x}</button>`;
-    return `<div class="srow t-${s.t} ${done ? 'done' : ''}">
+    return `<div class="swipe" data-mode="${mode}" data-iid="${e.iid}" data-k="${k}"><button class="swipe-del" data-act="delset" data-mode="${mode}" data-iid="${e.iid}" data-k="${k}" tabindex="-1" aria-label="Delete set ${label}">Delete</button><div class="srow t-${s.t} ${done ? 'done' : ''}">
       <button class="stype" data-act="setmenu" data-mode="${mode}" data-iid="${e.iid}" data-k="${k}" aria-label="Set ${label} options">${label}</button>
       <button class="sprev" data-act="useprev" data-mode="${mode}" data-iid="${e.iid}" data-k="${k}" ${pv ? '' : 'disabled'} aria-label="Previous: ${esc(fmtSet(pv, w.unit, x))}">${esc(fmtSet(pv, w.unit, x))}${k === prK ? `<span class="prflag pill accent">${I.trophy}PR</span>` : ''}</button>
       <input class="sin" id="w-${e.iid}-${k}" data-in="sw" data-mode="${mode}" data-iid="${e.iid}" data-k="${k}" inputmode="decimal" placeholder="${ph.w != null ? fmtW(ph.w) : (x.t === 'wr' ? '' : '0')}" value="${s.w != null ? s.w : ''}" aria-label="Weight in ${esc(w.unit)}, set ${label}">
-      ${second}${last}</div>`;
+      ${second}${last}</div></div>`;
   }).join('');
+  // Last time you did this exercise, from any workout or split day.
+  const prev = lastSession(e.exId, w.id), pw = prev ? prev.sets.filter(s => s.t !== 'w' && ((s.r || 0) > 0 || (s.s || 0) > 0)) : [];
+  const lastLine = pw.length ? `<button class="exc-last" data-act="openex" data-id="${esc(e.exId)}"><span class="muted">Last time · ${fmtShortY(prev.start)}</span> ${esc(pw.slice(0, 5).map(t => fmtSet(Object.assign({}, t, {w:t.w ? conv(t.w, prev.unit, w.unit) : t.w}), w.unit, x)).join(', '))}${pw.length > 5 ? '…' : ''}${x.t === 'wr' ? ' ' + esc(w.unit) : ''}</button>` : '';
   const rest = e.rest != null ? e.rest : S.settings.rest;
   return `<section class="exc" aria-label="${esc(x.n)}">
     <div class="exc-head">${media(x, 'thumb')}<button class="exc-name" data-act="openex" data-id="${esc(e.exId)}">${esc(x.n)}</button>
       <button class="iconbtn" data-act="exmenu" data-mode="${mode}" data-iid="${e.iid}" aria-label="Options for ${esc(x.n)}">${I.more}</button></div>
     <div class="exc-sub">${e.target ? `<span>Target ${esc(e.target)}</span>` : ''}${live ? `<button class="chip-btn" data-act="restmenu" data-mode="${mode}" data-iid="${e.iid}">${I.clock}${rest ? fmtSec(rest) : 'Rest off'}</button>` : ''}${bestTxt ? `<span class="muted">${bestTxt}</span>` : ''}</div>
+    ${lastLine}
     <div class="sets ${live ? '' : 'edit'}">
       <div class="srow shdr"><span>Set</span><span>Previous</span><span>${wl}</span><span>${rl}</span><span></span></div>
       ${rows}
     </div>
-    <div class="exc-actions"><button class="btn" data-act="addset" data-mode="${mode}" data-iid="${e.iid}">${I.plus} Set</button><button class="btn" data-act="warmups" data-mode="${mode}" data-iid="${e.iid}">${I.plus} Warm-ups</button></div>
+    ${live && i === 0 && !S.settings.swipeSeen && e.sets.length ? '<div class="muted small" style="margin:6px 2px 0">Tip: swipe a set left to delete it.</div>' : ''}
+    <div class="exc-actions"><button class="btn" data-act="addset" data-mode="${mode}" data-iid="${e.iid}">${I.plus} Set</button><button class="btn" data-act="warmups" data-mode="${mode}" data-iid="${e.iid}">${I.plus} Warm-ups</button><button class="btn rm" data-act="exremove" data-mode="${mode}" data-iid="${e.iid}" aria-label="Remove ${esc(x.n)} from this workout">${I.trash}</button></div>
   </section>`;
 }
 const newSet = (t='n') => ({t, w:null, r:null, s:null, done:false});
@@ -1747,9 +1768,19 @@ const ACT = {
     const e = findInst(d.mode, d.iid); if (!e) return; const s = e.sets[K(d)];
     menuSheet('Set options', [...SET_TYPES.map(([t, l]) => ({label:l, on:s.t === t, fn:() => { s.t = t; touch(d.mode); render(); }})),
       {label:'Duplicate set', fn:() => { e.sets.splice(K(d) + 1, 0, Object.assign(clone(s), {done:false})); touch(d.mode); render(); }},
-      {label:'Delete set', danger:true, fn:() => { e.sets.splice(K(d), 1); touch(d.mode); render(); }}]);
+      {label:'Delete set', danger:true, fn:() => ACT.delset(d)}]);
   },
-  delset: d => { const e = findInst(d.mode, d.iid); if (!e) return; e.sets.splice(K(d), 1); touch(d.mode); render(); },
+  delset: d => {
+    const e = findInst(d.mode, d.iid); if (!e) return; const k = K(d), gone = e.sets[k]; if (!gone) return;
+    e.sets.splice(k, 1); touch(d.mode); render(); refreshMeta(d.mode);
+    toast('Set deleted.', () => { e.sets.splice(Math.min(k, e.sets.length), 0, gone); touch(d.mode); render(); refreshMeta(d.mode); });
+  },
+  exremove: d => {
+    const w = curW(d.mode), e = findInst(d.mode, d.iid); if (!w || !e) return; const i = w.ex.indexOf(e);
+    w.ex.splice(i, 1); touch(d.mode); render();
+    toast(`${ex(e.exId).n} removed.`, () => { w.ex.splice(Math.min(i, w.ex.length), 0, e); touch(d.mode); render(); });
+  },
+  undo: () => { const f = S.undo; S.undo = null; $('#toast').hidden = true; if (f) f(); },
   addset: d => {
     const e = findInst(d.mode, d.iid); if (!e) return;
     const last = [...e.sets].reverse().find(s => s.t !== 'w');
@@ -1765,7 +1796,7 @@ const ACT = {
       {label:'Replace exercise', fn:() => openPicker({mode:'wreplace', wmode:d.mode, iid:e.iid, multi:false})},
       ...(i > 0 ? [{label:'Move up', fn:() => { w.ex.splice(i - 1, 0, w.ex.splice(i, 1)[0]); touch(d.mode); render(); }}] : []),
       ...(i < w.ex.length - 1 ? [{label:'Move down', fn:() => { w.ex.splice(i + 1, 0, w.ex.splice(i, 1)[0]); touch(d.mode); render(); }}] : []),
-      {label:'Remove exercise', danger:true, fn:() => { w.ex.splice(i, 1); touch(d.mode); render(); }},
+      {label:'Remove exercise', danger:true, fn:() => ACT.exremove(d)},
     ]);
   },
   restmenu: d => {
@@ -2000,10 +2031,60 @@ const CH = {
 let stT = null;
 function debSettings(){ clearTimeout(stT); stT = setTimeout(saveSettings, 600); }
 function autoGrow(el){ el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+// Taps. On a touch screen an action runs when the finger lifts, on the button it first touched, and the
+// browser's follow-up click is swallowed. So a redraw or the keyboard closing mid-tap can't hand the tap to
+// whatever slid under the finger (the "pressed one button, got the one below" glitch).
+const TAP = {el:null, x:0, y:0, id:null, swallowUntil:0};
+document.addEventListener('pointerdown', ev => {
+  if (ev.pointerType === 'mouse') return;
+  const el = ev.target.closest && ev.target.closest('[data-act]');
+  TAP.el = el && !el.disabled ? el : null; TAP.x = ev.clientX; TAP.y = ev.clientY; TAP.id = ev.pointerId;
+}, {passive:true, capture:true});
+document.addEventListener('pointermove', ev => { if (TAP.el && ev.pointerId === TAP.id && Math.hypot(ev.clientX - TAP.x, ev.clientY - TAP.y) > 10) TAP.el = null; }, {passive:true, capture:true});
+document.addEventListener('pointercancel', () => { TAP.el = null; }, {passive:true, capture:true});
+document.addEventListener('pointerup', ev => {
+  const el = TAP.el; TAP.el = null;
+  if (!el || ev.pointerType === 'mouse' || ev.pointerId !== TAP.id || Math.hypot(ev.clientX - TAP.x, ev.clientY - TAP.y) > 10) return;
+  const f = ACT[el.dataset.act]; if (!f) return;
+  TAP.swallowUntil = Date.now() + 800;
+  f(el.dataset, el, ev);
+}, true);
 document.addEventListener('click', ev => {
+  if (ev.isTrusted && Date.now() < TAP.swallowUntil && !ev.target.closest('input,select,textarea,label')) { TAP.swallowUntil = 0; ev.preventDefault(); ev.stopPropagation(); return; }
   const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
   const f = ACT[el.dataset.act]; if (f) { ev.preventDefault(); f(el.dataset, el, ev); }
-});
+}, true);
+
+// Swipe a set row left to show Delete; a long swipe deletes straight away.
+const SW = {el:null, x:0, y:0, dx:0, base:0, on:false, id:null};
+const SW_OPEN = 88, SW_FULL = 150;
+document.addEventListener('pointerdown', ev => {
+  const sw = ev.target.closest && ev.target.closest('.swipe');
+  document.querySelectorAll('.swipe.open').forEach(o => { if (o !== sw) o.classList.remove('open'); });
+  if (!sw || ev.target.closest('.swipe-del')) return;
+  Object.assign(SW, {el:sw, x:ev.clientX, y:ev.clientY, dx:0, on:false, id:ev.pointerId, base:sw.classList.contains('open') ? -SW_OPEN : 0});
+}, {passive:true});
+document.addEventListener('pointermove', ev => {
+  if (!SW.el || ev.pointerId !== SW.id) return;
+  const dx = ev.clientX - SW.x, dy = ev.clientY - SW.y;
+  if (!SW.on) {
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) { SW.on = true; SW.el.classList.add('dragging'); TAP.el = null; }
+    else { if (Math.abs(dy) > 12) SW.el = null; return; }
+  }
+  SW.dx = Math.min(0, Math.max(-SW_FULL - 30, SW.base + dx));
+  SW.el.querySelector('.srow').style.transform = `translateX(${SW.dx}px)`;
+}, {passive:true});
+function swipeEnd(){
+  const sw = SW.el; SW.el = null; if (!sw) return;
+  if (!SW.on) { if (sw.classList.contains('open')) sw.classList.remove('open'); return; }
+  sw.classList.remove('dragging'); sw.querySelector('.srow').style.transform = '';
+  TAP.swallowUntil = Date.now() + 500;
+  if (!S.settings.swipeSeen) { S.settings.swipeSeen = true; saveSettings(); }
+  if (SW.dx <= -SW_FULL) { ACT.delset(sw.dataset); return; }
+  sw.classList.toggle('open', SW.dx < -SW_OPEN / 2);
+}
+document.addEventListener('pointerup', swipeEnd);
+document.addEventListener('pointercancel', () => { const sw = SW.el; SW.el = null; if (sw && SW.on) { sw.classList.remove('dragging'); sw.querySelector('.srow').style.transform = ''; } });
 document.addEventListener('input', ev => { const el = ev.target.closest('[data-in]'); if (el && IN[el.dataset.in]) IN[el.dataset.in](el.dataset, el); });
 document.addEventListener('change', ev => { const el = ev.target.closest('[data-ch]'); if (el && CH[el.dataset.ch]) CH[el.dataset.ch](el.dataset, el); });
 document.addEventListener('keydown', ev => {
@@ -2017,7 +2098,7 @@ const VIEWS = {train:vTrain, history:vHistory, exercises:vExercises, progress:vP
 const SCREENS = {workout:sWorkout, wedit:sWedit, exercise:sExercise, exedit:sExedit, split:sSplit, settings:sSettings, records:sRecords, lifts:sLifts};
 
 /* ---------- screen fit ---------- */
-const APP_VERSION = '2026.12.06-6';
+const APP_VERSION = '2026.12.07-1';
 function screenInfo(){
   const probe = document.getElementById('sa-probe'), cs = probe ? getComputedStyle(probe) : null;
   const top = cs ? parseFloat(cs.paddingTop) || 0 : 0, bottom = cs ? parseFloat(cs.paddingBottom) || 0 : 0;
