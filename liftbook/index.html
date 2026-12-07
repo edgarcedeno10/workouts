@@ -357,7 +357,7 @@ body.timing .fab{bottom:calc(var(--tabh) + 86px)}
   <div id="note" hidden></div>
   <div id="toast" hidden role="status"></div>
 </div>
-<div id="sa-probe" aria-hidden="true" style="position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none"></div>
+<div id="sa-probe" aria-hidden="true" style="position:fixed;top:0;left:0;width:0;height:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);visibility:hidden;pointer-events:none"></div>
 <script>
 'use strict';
 /* ---------- constants ---------- */
@@ -1622,6 +1622,7 @@ function sSettings(){
       <div class="row wrap"><button class="btn primary" data-act="backup">Save a backup file</button><button class="btn" data-act="restore">Restore a backup</button></div>
       <p class="muted small" style="margin:0">A backup is one file. Choose “Save to Files”, then iCloud Drive, so it survives a lost phone or a deleted app.</p></div>
     <p class="muted small">Exercise images and instructions come from the public-domain Free Exercise DB.</p>
+    <p class="muted small" style="margin-top:-6px">Version ${APP_VERSION}<br>Screen check: ${esc(screenCheck())}</p>
   </div>`;
   return h;
 }
@@ -2016,24 +2017,37 @@ const VIEWS = {train:vTrain, history:vHistory, exercises:vExercises, progress:vP
 const SCREENS = {workout:sWorkout, wedit:sWedit, exercise:sExercise, exedit:sExedit, split:sSplit, settings:sSettings, records:sRecords, lifts:sLifts};
 
 /* ---------- screen fit ---------- */
-// Home-screen iPhone apps draw from the very top of the screen (under the status bar), but some iOS versions
-// size full-screen layers shorter than the screen, leaving an empty strip under the tab bar. When the app is
-// running from the Home Screen and drawing under the status bar, size it to the physical screen instead.
+const APP_VERSION = '2026.12.06-5';
+function screenInfo(){
+  const probe = document.getElementById('sa-probe'), cs = probe ? getComputedStyle(probe) : null;
+  const top = cs ? parseFloat(cs.paddingTop) || 0 : 0, bottom = cs ? parseFloat(cs.paddingBottom) || 0 : 0;
+  let standalone = navigator.standalone === true; try { standalone = standalone || matchMedia('(display-mode: standalone)').matches; } catch (e) {}
+  const sh = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  return {top, bottom, standalone, sh, ih:innerHeight, vv:window.visualViewport ? Math.round(visualViewport.height) : 0, ch:document.documentElement.clientHeight};
+}
+// Home-screen iPhone apps can get a full-screen layer that's shorter than what's actually visible, leaving an empty
+// band under the tab bar. In Home Screen mode, size the app to the tallest height the phone reports as visible, and
+// to the physical screen when the app draws under the status bar (where a short layer is always the bug).
 function fitScreen(){
-  let h = '';
+  let h = 0;
   try {
-    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-    const probe = document.getElementById('sa-probe'), top = probe ? probe.getBoundingClientRect().height : 0;
-    if (standalone && top > 0) {
-      const sh = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-      if (sh >= innerHeight && sh - innerHeight < 200) h = sh + 'px';
+    const i = screenInfo();
+    if (i.standalone) {
+      h = Math.max(i.ih, i.vv, i.ch);
+      if (i.top > 0 && i.sh > h && i.sh - h < 200) h = i.sh;
     }
   } catch (e) {}
-  if (h) document.documentElement.style.setProperty('--apph', h); else document.documentElement.style.removeProperty('--apph');
+  if (h) document.documentElement.style.setProperty('--apph', Math.round(h) + 'px'); else document.documentElement.style.removeProperty('--apph');
+}
+function screenCheck(){
+  const i = screenInfo(), app = document.getElementById('app').getBoundingClientRect(), tabs = document.getElementById('tabs').getBoundingClientRect();
+  return `${i.standalone ? 'Home Screen' : 'Browser'} · screen ${i.sh} · window ${i.ih} · visible ${i.vv} · page ${i.ch} · safe ${Math.round(i.top)}/${Math.round(i.bottom)} · app ${Math.round(app.height)} · tabs end ${Math.round(tabs.bottom)}`;
 }
 fitScreen();
 addEventListener('resize', fitScreen);
 addEventListener('orientationchange', () => setTimeout(fitScreen, 250));
+if (window.visualViewport) visualViewport.addEventListener('resize', fitScreen);
+addEventListener('pageshow', fitScreen);
 
 /* ---------- boot ---------- */
 render();
@@ -2042,7 +2056,12 @@ fetch('exercises.json').then(r => r.json()).then(lib => { S.lib = lib; S.libById
 Store.init();
 // Offline support: the service worker keeps a copy of the app so it opens with no signal.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  const hadController = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded || blocked()) return;
+    reloaded = true; if (actTimer) saveActive(true); setTimeout(() => location.reload(), 300);
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => r.update()).catch(() => {}));
 }
 </script>
 </body>
