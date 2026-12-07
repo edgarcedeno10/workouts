@@ -1,6 +1,6 @@
 // Liftbook service worker: keeps a copy of the app so it opens and works with no signal.
 // Your workout log is not stored here; it lives in the app's IndexedDB on the phone.
-const SHELL_CACHE = 'liftbook-shell-v5';
+const SHELL_CACHE = 'liftbook-shell-v6';
 const IMG_CACHE = 'liftbook-img-v1';
 const FONT_CACHE = 'liftbook-fonts-v1';
 const KEEP = [SHELL_CACHE, IMG_CACHE, FONT_CACHE];
